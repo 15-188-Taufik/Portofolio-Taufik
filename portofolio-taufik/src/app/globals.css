@@ -43,3 +43,44 @@ body {
   -webkit-backdrop-filter: blur(20px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
+
+.filter-bar-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 1rem;
+}
+
+.spotlight-filter-card {
+  background: linear-gradient(180deg, #17140d 0%, #101010 45%, #080808 100%);
+  border: 1px solid rgba(207, 181, 59, 0.45);
+  border-radius: 1.5rem;
+  box-shadow: 0 0 60px rgba(207, 181, 59, 0.14);
+}
+
+.about-photo-ring {
+  box-shadow: 0 0 30px rgba(207, 181, 59, 0.18);
+  transition: box-shadow 0.4s ease, border-color 0.4s ease;
+}
+
+@media (min-width: 768px) {
+  .about-photo-ring:hover {
+    box-shadow: 0 0 48px rgba(255, 244, 79, 0.35);
+    border-color: rgba(255, 244, 79, 0.85);
+  }
+}
+
+.meteor-tail {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 244, 79, 0) 0%,
+    rgba(255, 140, 40, 0.45) 45%,
+    rgba(255, 224, 102, 0.9) 82%,
+    rgba(255, 255, 255, 1) 100%
+  );
+  filter: drop-shadow(0 0 8px rgba(255, 210, 90, 0.9));
+}
+
+.meteor-impact {
+  border: 2px solid rgba(255, 244, 79, 0.9);
+  box-shadow: 0 0 24px rgba(255, 210, 90, 0.8), inset 0 0 12px rgba(255, 244, 79, 0.5);
+}

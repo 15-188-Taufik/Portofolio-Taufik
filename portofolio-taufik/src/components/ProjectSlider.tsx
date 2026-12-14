@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { playSlideTick } from "@/lib/sound-effects";
 
 export default function ProjectSlider({ images, title }: { images: string[]; title: string }) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -15,10 +16,12 @@ export default function ProjectSlider({ images, title }: { images: string[]; tit
   }
 
   const nextSlide = () => {
+    playSlideTick();
     setCurrentIndex((prev) => (prev + 1) % images.length);
   };
 
   const prevSlide = () => {
+    playSlideTick();
     setCurrentIndex((prev) => (prev - 1 + images.length) % images.length);
   };
 
@@ -68,7 +71,10 @@ export default function ProjectSlider({ images, title }: { images: string[]; tit
                 type="button"
                 aria-label={`Lihat slide ${idx + 1}`}
                 aria-current={idx === currentIndex ? "true" : undefined}
-                onClick={() => setCurrentIndex(idx)}
+                onClick={() => {
+                  playSlideTick();
+                  setCurrentIndex(idx);
+                }}
                 className={`w-3 h-3 rounded-full transition-all cursor-pointer ${
                   idx === currentIndex ? "bg-[#FFF44F] scale-110" : "bg-white/50 hover:bg-white/80"
                 }`}

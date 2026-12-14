@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { playButtonClick } from "@/lib/sound-effects";
 
 export default function GlobalSmoothScroll() {
   const pathname = usePathname();
@@ -26,6 +27,7 @@ export default function GlobalSmoothScroll() {
         const element = document.getElementById(hash);
         if (element) {
           e.preventDefault();
+          playButtonClick();
           const offset = 80; // Offset penyesuaian tinggi navbar
           const elementPosition = element.getBoundingClientRect().top;
           const offsetPosition = elementPosition + window.scrollY - offset;

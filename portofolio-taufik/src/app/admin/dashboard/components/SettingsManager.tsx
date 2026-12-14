@@ -16,7 +16,6 @@ export default function SettingsManager() {
   const [cvUrl, setCvUrl] = useState("");
   const [aboutText, setAboutText] = useState("");
   const [heroSubtitle, setHeroSubtitle] = useState("");
-  const [skills, setSkills] = useState("");
   const [aboutImageUrl, setAboutImageUrl] = useState("");
 
   const [cvFile, setCvFile] = useState<File | null>(null);
@@ -25,7 +24,6 @@ export default function SettingsManager() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [savingAbout, setSavingAbout] = useState(false);
   const [savingHero, setSavingHero] = useState(false);
-  const [savingSkills, setSavingSkills] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -38,7 +36,6 @@ export default function SettingsManager() {
         setCvUrl(res.data.cvUrl || "");
         setAboutText(res.data.aboutText || "");
         setHeroSubtitle(res.data.heroSubtitle || "");
-        setSkills(res.data.skills || "");
         setAboutImageUrl(res.data.aboutImageUrl || "");
       } catch (error) {
         console.error("Gagal mengambil data settings", error);
@@ -140,20 +137,6 @@ export default function SettingsManager() {
     }
   };
 
-  const handleSkillsSave = async (e: FormEvent) => {
-    e.preventDefault();
-    setSavingSkills(true);
-    try {
-      await axios.post("/api/settings", { key: "skills", value: skills });
-      alert("Daftar keahlian berhasil disimpan!");
-    } catch (error: unknown) {
-      console.error("Gagal menyimpan Skills", error);
-      alert(`Gagal menyimpan daftar keahlian: ${getErrorMessage(error, "Terjadi kesalahan")}`);
-    } finally {
-      setSavingSkills(false);
-    }
-  };
-
   if (loading) {
     return <p className="text-gray-400">Memuat pengaturan...</p>;
   }
@@ -163,9 +146,14 @@ export default function SettingsManager() {
 
   return (
     <div className="mt-16 border-t border-gray-800 pt-10">
-      <h2 className="text-2xl font-bold text-[#CFB53B] mb-8 font-heading">
-        Pengaturan Web (CV, Hero, About &amp; Skills)
-      </h2>
+      <div className="mb-8">
+        <h2 className="text-2xl font-bold text-[#CFB53B] font-heading">
+          Pengaturan Web (CV, Hero &amp; About)
+        </h2>
+        <p className="text-xs text-gray-400 mt-1">
+          Daftar keahlian (filter skills) di halaman utama kini otomatis terdeteksi dari seluruh Tech Stack proyek Anda.
+        </p>
+      </div>
 
       <div className="flex flex-col gap-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -290,57 +278,30 @@ export default function SettingsManager() {
           </form>
         </div>
 
-        {/* Hero & Skills sections */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="bg-[#1E1E1E] p-6 rounded-xl border border-gray-800 flex flex-col">
-            <h3 className="text-lg font-bold text-[#FFF44F] mb-4 border-b border-gray-700 pb-2">
-              Kelola Subjudul Hero
-            </h3>
-            <p className="text-xs text-gray-400 mb-4 leading-relaxed">
-              Ubah deskripsi subjudul perkenalan singkat yang berada tepat di bawah nama besar Anda di bagian atas halaman (Hero Section).
-            </p>
-            <form onSubmit={handleHeroSave} className="flex flex-col gap-4 flex-grow justify-between">
-              <textarea
-                className="w-full p-3 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition h-36 resize-none leading-relaxed"
-                placeholder="Seorang mahasiswa Informatika ITERA yang gemar mengubah..."
-                value={heroSubtitle}
-                onChange={(e) => setHeroSubtitle(e.target.value)}
-                required
-              />
-              <button
-                type="submit"
-                disabled={savingHero}
-                className="w-full bg-[#FFF44F] hover:bg-[#CFB53B] text-black font-bold py-2 rounded text-sm transition disabled:opacity-50 cursor-pointer mt-4 font-semibold"
-              >
-                {savingHero ? "Menyimpan..." : "Simpan Subjudul"}
-              </button>
-            </form>
-          </div>
-
-          <div className="bg-[#1E1E1E] p-6 rounded-xl border border-gray-800 flex flex-col">
-            <h3 className="text-lg font-bold text-[#FFF44F] mb-4 border-b border-gray-700 pb-2">
-              Kelola Keahlian (Skills)
-            </h3>
-            <p className="text-xs text-gray-400 mb-4 leading-relaxed">
-              Tuliskan teknologi/keahlian yang Anda kuasai. Pisahkan masing-masing keahlian menggunakan tanda koma (contoh: Next.js, React, Tailwind).
-            </p>
-            <form onSubmit={handleSkillsSave} className="flex flex-col gap-4 flex-grow justify-between">
-              <textarea
-                className="w-full p-3 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition h-36 resize-none leading-relaxed"
-                placeholder="Next.js, React, TypeScript, Tailwind, Node.js, Prisma"
-                value={skills}
-                onChange={(e) => setSkills(e.target.value)}
-                required
-              />
-              <button
-                type="submit"
-                disabled={savingSkills}
-                className="w-full bg-[#FFF44F] hover:bg-[#CFB53B] text-black font-bold py-2 rounded text-sm transition disabled:opacity-50 cursor-pointer mt-4 font-semibold"
-              >
-                {savingSkills ? "Menyimpan..." : "Simpan Keahlian"}
-              </button>
-            </form>
-          </div>
+        {/* Hero Subtitle Section */}
+        <div className="bg-[#1E1E1E] p-6 rounded-xl border border-gray-800 flex flex-col">
+          <h3 className="text-lg font-bold text-[#FFF44F] mb-4 border-b border-gray-700 pb-2">
+            Kelola Subjudul Hero
+          </h3>
+          <p className="text-xs text-gray-400 mb-4 leading-relaxed">
+            Ubah deskripsi subjudul perkenalan singkat yang berada tepat di bawah nama besar Anda di bagian atas halaman (Hero Section).
+          </p>
+          <form onSubmit={handleHeroSave} className="flex flex-col gap-4 flex-grow justify-between">
+            <textarea
+              className="w-full p-3 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition h-32 resize-none leading-relaxed"
+              placeholder="Seorang mahasiswa Informatika ITERA yang gemar mengubah..."
+              value={heroSubtitle}
+              onChange={(e) => setHeroSubtitle(e.target.value)}
+              required
+            />
+            <button
+              type="submit"
+              disabled={savingHero}
+              className="w-full bg-[#FFF44F] hover:bg-[#CFB53B] text-black font-bold py-2 rounded text-sm transition disabled:opacity-50 cursor-pointer mt-4 font-semibold"
+            >
+              {savingHero ? "Menyimpan..." : "Simpan Subjudul"}
+            </button>
+          </form>
         </div>
       </div>
     </div>

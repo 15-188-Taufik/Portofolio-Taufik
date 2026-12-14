@@ -2,11 +2,12 @@ export const revalidate = 60;
 
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
-import Image from "next/image";
 import GalaxyWrapper from "@/components/GalaxyWrapper";
+import AboutSection from "@/components/AboutSection";
 import InteractiveProjects from "@/components/InteractiveProjects";
 import prisma from "@/lib/prisma";
 import GlobalSmoothScroll from "@/components/GlobalSmoothScroll";
+import { extractSkillsFromProjects } from "@/lib/tech-stacks";
 import { isSafeImageUrl, isSafeUrl } from "@/lib/validation";
 
 async function getProjects() {
@@ -46,12 +47,12 @@ export default async function Home() {
       ? settings.aboutImageUrl
       : "/images/saya.jpg";
   const aboutText = settings.aboutText;
-  const skillsArray = settings.skills
-    ? settings.skills
-        .split(",")
-        .map((s: string) => s.trim())
-        .filter(Boolean)
-    : ["Next.js", "React", "TypeScript", "Tailwind", "Node.js", "Prisma"];
+  const skillsArray = extractSkillsFromProjects(projects);
+
+  const starredProjects = projects.filter((p) => p.isTopProject);
+  const topProjects = (starredProjects.length > 0 ? starredProjects : projects)
+    .slice(0, 3)
+    .map((p) => ({ id: p.id, title: p.title }));
 
   return (
     <>
@@ -63,11 +64,14 @@ export default async function Home() {
         id="home"
         className="relative h-screen flex flex-col justify-center items-center text-center overflow-hidden bg-[#050505]"
       >
-        <GalaxyWrapper />
+        <GalaxyWrapper topProjects={topProjects} />
 
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#050505]/50 to-[#050505] z-0 pointer-events-none"></div>
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050505]/25 via-transparent to-[#050505] z-0 pointer-events-none"></div>
 
-        <div className="relative z-10 px-6 max-w-4xl animate-fade-in-up">
+        <div
+          className="relative z-10 px-6 max-w-4xl animate-fade-in-up"
+          style={{ pointerEvents: "none" }}
+        >
           <p className="text-[#CFB53B] font-medium tracking-[0.2em] mb-4 uppercase text-sm md:text-base">
             Hello, World! I am
           </p>
@@ -82,16 +86,21 @@ export default async function Home() {
               "Seorang mahasiswa Informatika ITERA yang gemar mengubah baris kode menjadi pengalaman web yang estetis dan fungsional."}
           </p>
 
-          <div className="flex justify-center gap-4">
+          <div
+            className="flex justify-center gap-4"
+            style={{ pointerEvents: "auto" }}
+          >
             <Link
               href="#projects"
-              className="bg-[#CFB53B] text-black font-bold px-8 py-3 rounded-full hover:bg-white transition transform hover:scale-105 shadow-[0_0_20px_rgba(207,181,59,0.4)]"
+              style={{ pointerEvents: "auto" }}
+              className="bg-[#CFB53B] text-black font-bold px-8 py-3 rounded-full hover:bg-white transition transform hover:scale-105 shadow-[0_0_20px_rgba(207,181,59,0.4)] cursor-pointer"
             >
               Lihat Karyaku
             </Link>
             <Link
               href="#contact"
-              className="border border-gray-600 text-white font-bold px-8 py-3 rounded-full hover:border-white hover:bg-white/10 transition"
+              style={{ pointerEvents: "auto" }}
+              className="border border-gray-600 text-white font-bold px-8 py-3 rounded-full hover:border-white hover:bg-white/10 transition cursor-pointer"
             >
               Kontak
             </Link>
@@ -100,60 +109,19 @@ export default async function Home() {
       </section>
 
       {/* =========== About Section =========== */}
-      <section id="about" className="py-24 bg-[#0a0a0a]">
-        <div className="container mx-auto px-6 max-w-6xl">
-          <div className="flex flex-col md:flex-row items-center gap-12 lg:gap-20">
-            <div className="relative w-64 h-64 md:w-80 md:h-80 flex-shrink-0">
-              <div className="absolute inset-0 bg-[#CFB53B] rounded-full blur-[50px] opacity-20 animate-pulse"></div>
-              <div className="relative w-full h-full rounded-full overflow-hidden border-2 border-[#CFB53B]/50 p-2">
-                <div className="w-full h-full rounded-full overflow-hidden relative">
-                  <Image
-                    src={aboutImageUrl}
-                    alt="Taufik Hidayat NST"
-                    fill
-                    sizes="(max-width: 768px) 256px, 320px"
-                    className="object-cover"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="text-center md:text-left">
-              <h2 className="text-3xl md:text-4xl font-heading font-bold text-white mb-6">
-                About <span className="text-[#CFB53B]">Me</span>
-              </h2>
-              {aboutText ? (
-                <p className="text-gray-400 leading-relaxed mb-6 text-lg whitespace-pre-line font-light">
-                  {aboutText}
-                </p>
-              ) : (
-                <p className="text-gray-400 leading-relaxed mb-6 text-lg font-light">
-                  Halo! Saya <strong className="text-white">Taufik Hidayat NST</strong>, mahasiswa semester 6 di Institut Teknologi Sumatera (ITERA).
-                  Saya memiliki passion yang mendalam dalam menciptakan antarmuka web yang intuitif dan responsif.
-                </p>
-              )}
-
-              <div className="mt-10">
-                <a
-                  href={cvUrl}
-                  target={cvUrl.startsWith("http") ? "_blank" : undefined}
-                  rel={cvUrl.startsWith("http") ? "noopener noreferrer" : undefined}
-                  className="inline-block bg-white text-black font-bold px-8 py-3 rounded-full hover:bg-gray-200 transition"
-                  download
-                >
-                  Download CV
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <AboutSection
+        aboutImageUrl={aboutImageUrl}
+        aboutText={aboutText}
+        cvUrl={cvUrl}
+      />
 
       {/* =========== Projects Section =========== */}
       <section id="projects" className="py-24 bg-[#050505] relative">
         <div className="container mx-auto px-6 max-w-6xl">
           <div className="mb-16 text-center">
-            <h2 className="text-3xl md:text-4xl font-heading font-bold text-white mb-4">Projects</h2>
+            <h2 className="text-3xl md:text-4xl font-heading font-bold text-white mb-4">
+              Projects
+            </h2>
             <div className="h-1 w-20 bg-[#CFB53B] mx-auto rounded-full"></div>
           </div>
 

@@ -1,8 +1,9 @@
+import { normalizeTechStackList } from "@/lib/tech-stacks";
+
 export const ALLOWED_SETTING_KEYS = new Set([
   "cvUrl",
   "aboutText",
   "heroSubtitle",
-  "skills",
   "aboutImageUrl",
 ]);
 
@@ -176,7 +177,7 @@ export function validateProjectPayload(body: unknown): ValidationResult<Validate
     data: {
       title,
       description,
-      techStack: techResult.data,
+      techStack: normalizeTechStackList(techResult.data),
       features: featuresResult.data,
       images: imagesResult.data,
       liveDemoUrl: liveDemoResult.data,

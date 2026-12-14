@@ -63,13 +63,14 @@ npm run dev   # -> http://localhost:3000
 - Deleting a project or removing images performs best-effort cleanup of the associated Neon Object Storage objects.
 
 ---
-## 5. Updating CV, Photo, Hero Subtitle, About Me & Skills
-All settings are stored in the `Setting` table and managed directly from the **Pengaturan Web** section at the bottom of `/admin/dashboard`:
+## 5. Updating CV, Photo, Hero Subtitle & About Me
+Settings stored in the `Setting` table are managed directly from the **Pengaturan Web** section at the bottom of `/admin/dashboard`:
 - `cvUrl` — Uploaded PDF CV (up to 10 MB, stored in Neon Object Storage) or default `/documents/TaufikHidayatNstResume.pdf`.
 - `aboutImageUrl` — Uploaded About Me image (stored in Neon Object Storage) or default `/images/saya.jpg`.
 - `aboutText` — About Me biography text.
 - `heroSubtitle` — Subtitle displayed under the Hero headline.
-- `skills` — Comma-separated skill badges used for filtering projects on the homepage.
+
+Homepage project filter badges (**Skills**) are automatically derived from the Tech Stacks of all projects in the database.
 
 Replacing `cvUrl` or `aboutImageUrl` automatically cleans up the previous `/api/files/...` asset from Neon Object Storage.
 

@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, ChangeEvent, FormEvent } from "react";
 import axios from "axios";
 import Image from "next/image";
+import TechStackPicker from "@/components/TechStackPicker";
+import { normalizeTechStackList } from "@/lib/tech-stacks";
 import type { Project } from "@/types/project";
 
 interface ProjectFormProps {
@@ -18,7 +20,7 @@ function getInitialFormState(editingProject: Project | null) {
       githubUrl: editingProject.githubUrl || "",
       featuresString: editingProject.features ? editingProject.features.join("\n") : "",
       isTopProject: editingProject.isTopProject || false,
-      techStackString: editingProject.techStack.join(", "),
+      techStack: editingProject.techStack || [],
       existingImages: editingProject.images || [],
     };
   }
@@ -29,7 +31,7 @@ function getInitialFormState(editingProject: Project | null) {
     githubUrl: "",
     featuresString: "",
     isTopProject: false,
-    techStackString: "",
+    techStack: [] as string[],
     existingImages: [] as string[],
   };
 }
@@ -107,10 +109,7 @@ export default function ProjectForm({
         finalImageUrls = [...finalImageUrls, ...uploadRes.data.urls];
       }
 
-      const techStackArray = form.techStackString
-        .split(",")
-        .map((item) => item.trim())
-        .filter((i) => i !== "");
+      const techStackArray = normalizeTechStackList(form.techStack);
 
       const featuresArray = form.featuresString
         .split("\n")
@@ -198,14 +197,13 @@ export default function ProjectForm({
 
         <div>
           <label htmlFor="project-tech-stack" className="text-xs text-gray-400 block mb-1">
-            Tech Stack (Pisahkan dengan koma)
+            Tech Stack (Cari &amp; pilih dari dropdown agar seragam)
           </label>
-          <input
+          <TechStackPicker
             id="project-tech-stack"
-            className="w-full p-2 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition"
-            placeholder="Next.js, Tailwind, Prisma"
-            value={form.techStackString}
-            onChange={(e) => setForm({ ...form, techStackString: e.target.value })}
+            value={form.techStack}
+            onChange={(next) => setForm((prev) => ({ ...prev, techStack: next }))}
+            maxItems={30}
           />
         </div>
 
