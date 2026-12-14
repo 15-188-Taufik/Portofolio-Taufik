@@ -1,12 +1,21 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { deleteObjectStorageAssets } from "@/lib/object-storage";
+import { ALLOWED_SETTING_KEYS, validateSettingPayload } from "@/lib/validation";
 
-// GET: Ambil semua data settings (Public)
+const ASSET_SETTING_KEYS = new Set(["cvUrl", "aboutImageUrl"]);
+
+// GET: Ambil pengaturan publik yang diizinkan
 export async function GET() {
   try {
-    const settingsList = await prisma.setting.findMany();
+    const settingsList = await prisma.setting.findMany({
+      where: {
+        key: { in: Array.from(ALLOWED_SETTING_KEYS) },
+      },
+    });
     const settingsMap = settingsList.reduce((acc, curr) => {
       acc[curr.key] = curr.value;
       return acc;
@@ -28,17 +37,28 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const { key, value } = body;
-
-    if (!key) {
-      return NextResponse.json({ error: "Key wajib diisi" }, { status: 400 });
+    const validation = validateSettingPayload(body);
+    if (!validation.ok) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
     }
+
+    const { key, value } = validation.data;
+
+    const previous = ASSET_SETTING_KEYS.has(key)
+      ? await prisma.setting.findUnique({ where: { key } })
+      : null;
 
     const updatedSetting = await prisma.setting.upsert({
       where: { key },
       update: { value },
       create: { key, value },
     });
+
+    if (previous?.value && previous.value !== value) {
+      await deleteObjectStorageAssets([previous.value]);
+    }
+
+    revalidatePath("/");
 
     return NextResponse.json(updatedSetting);
   } catch (error) {

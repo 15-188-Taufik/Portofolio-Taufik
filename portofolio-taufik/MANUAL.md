@@ -1,124 +1,114 @@
 # Portfolio Application – Manual & Quickstart
 
 ## Overview
-This repository is a **Next.js 16** portfolio site built with **React**, **TypeScript**, **Tailwind CSS**, **Node.js**, and **Prisma**. It includes:
+This repository is a **Next.js 16** portfolio site built with **React**, **TypeScript**, **Tailwind CSS**, **Three.js**, **Neon Object Storage** (`files-sdk`), **NextAuth**, and **Prisma**. It includes:
 - A hero section with an interactive galaxy background (mouse & mobile swipe).
-- Public project showcase (`/projects`).
-- Admin dashboard (`/admin/dashboard`) for managing projects, CV, skills, and description.
-- Authentication via **NextAuth** (credentials provider).
-
-The manual below explains how to run, configure, and use the app.
+- Public project showcase on the home page (`/#projects`) and project detail pages (`/projects/[id]`).
+- Admin dashboard (`/admin/dashboard`, `/admin/dashboard/create`, `/admin/dashboard/edit/[id]`) for managing projects, CV, hero subtitle, skills, About Me text, and photo.
+- Private Neon Object Storage bucket (`uploads`, declared in `neon.ts`) served cleanly via `/api/files/[...key]`.
+- Authentication via **NextAuth** (Credentials provider + server-verified reCAPTCHA).
 
 ---
-## 1️⃣ Prerequisites
+## 1. Prerequisites
 | Tool | Version |
 |------|---------|
-| **Node.js** | >= 20 |
-| **npm** (or **yarn**) | latest |
-| **Git** | any |
-| **PostgreSQL** (or any Prisma‑supported DB) | >= 12 |
-| **Vercel CLI** (optional) | latest |
+| **Node.js** | >= 22 |
+| **npm** | latest |
+| **Neon CLI** | latest (`npm install -g neon@latest`) |
+| **Neon Project** | Postgres + Object Storage |
 
-Create a `.env` at the project root:
+Create/update `.env` in `portofolio-taufik/` (run `neon deploy` or `neon env pull` to populate Neon Postgres & Object Storage variables automatically):
 ```dotenv
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE?schema=public"
-NEXTAUTH_SECRET="<random‑32‑byte‑string>"
+DATABASE_URL_UNPOOLED="..."
+AWS_ACCESS_KEY_ID="..."
+AWS_SECRET_ACCESS_KEY="..."
+AWS_ENDPOINT_URL_S3="..."
+AWS_REGION="..."
+NEXTAUTH_SECRET="<random-32-byte-string>"
 NEXTAUTH_URL="http://localhost:3000"
-RECAPTCHA_SECRET="<your‑recaptcha‑secret>"
+NEXT_PUBLIC_RECAPTCHA_SITE_KEY="<recaptcha-site-key>"
+RECAPTCHA_SECRET_KEY="<recaptcha-secret-key>"
+ADMIN_USERNAME="admin"
+ADMIN_PASSWORD="<strong-admin-password>"
 ```
 
 ---
-## 2️⃣ Install & Build
+## 2. Install, Deploy Neon Services, Seed & Run
 ```bash
-# Clone (if not already)
-git clone <repo‑url> portfolio && cd portfolio
-
-# Install deps
 npm ci
-
-# Prisma generate + migrate
+neon deploy
 npx prisma generate
-npx prisma migrate dev   # creates tables
-
-# Start dev server
-npm run dev   # → http://localhost:3000
+npx prisma db push
+npx prisma db seed
+npm run dev   # -> http://localhost:3000
 ```
-The seed creates an admin user (`admin@example.com` / `admin123`). Edit `prisma/seed.ts` if needed.
+`prisma/seed.ts` reads `ADMIN_USERNAME` (defaults to `admin`) and `ADMIN_PASSWORD` (required) from environment variables.
 
 ---
-## 3️⃣ Admin Login
+## 3. Admin Login
 1. Open `http://localhost:3000/portal-thn`.
-2. Enter credentials + complete reCAPTCHA.
-3. On success you are redirected to `/admin/dashboard`.
-> A 10‑second client‑side timeout will show *"Waktu masuk habis (Timeout)…"* if the server does not answer.
+2. Enter your credentials and complete the reCAPTCHA challenge.
+3. On success, you are redirected to `/admin/dashboard`.
 
 ---
-## 4️⃣ Managing Projects
-### Add
-1. Click **"Tambah Project"** (+ button).
-2. Fill title, description, repo URL, live demo URL, and upload an image.
-3. Submit – the project appears on the public `/projects` page.
+## 4. Managing Projects
+### Create
+1. Click **"+ Tambah Proyek Baru"** (`/admin/dashboard/create`).
+2. Fill in title, description, features, tech stack, demo/GitHub URLs, and upload images (JPEG, PNG, GIF, or WEBP up to 10 MB each).
+3. Uploaded files are stored in the Neon Object Storage `uploads` bucket and referenced as `/api/files/media/...`.
+
 ### Edit / Delete
-- In the admin list each card has **Edit** (pencil) and **Delete** (trash) icons.
-- Edit opens the same form pre‑filled; Delete asks for confirmation.
+- On `/admin/dashboard`, each card provides **Edit** (`/admin/dashboard/edit/[id]`) and **Hapus** buttons.
+- Deleting a project or removing images performs best-effort cleanup of the associated Neon Object Storage objects.
 
 ---
-## 5️⃣ Updating CV, Skills & Hero Subtitle
-All stored in the `Setting` table, edited via **Settings** panel (`/admin/dashboard/settings`).
-- **CV URL** – button in the About section. Upload a new PDF to `public/documents/` and set the path (e.g., `/documents/new‑cv.pdf`).
-- **Skills** – displayed as badges. Provide a comma‑separated list (e.g., `Next.js,React,TypeScript,Tailwind,Node.js,Prisma`).
-- **Hero Subtitle** – text under the name; edit the *heroSubtitle* setting or leave blank to use the default.
+## 5. Updating CV, Photo, Hero Subtitle, About Me & Skills
+All settings are stored in the `Setting` table and managed directly from the **Pengaturan Web** section at the bottom of `/admin/dashboard`:
+- `cvUrl` — Uploaded PDF CV (up to 10 MB, stored in Neon Object Storage) or default `/documents/TaufikHidayatNstResume.pdf`.
+- `aboutImageUrl` — Uploaded About Me image (stored in Neon Object Storage) or default `/images/saya.jpg`.
+- `aboutText` — About Me biography text.
+- `heroSubtitle` — Subtitle displayed under the Hero headline.
+- `skills` — Comma-separated skill badges used for filtering projects on the homepage.
+
+Replacing `cvUrl` or `aboutImageUrl` automatically cleans up the previous `/api/files/...` asset from Neon Object Storage.
 
 ---
-## 6️⃣ Deploy to Vercel (optional)
+## 6. Verification Commands
 ```bash
-npm i -g vercel
-vercel login
-vercel link   # or create a new project
-vercel          # preview
-vercel --prod   # production
+npx tsc --noEmit
+npm run lint
+npm run build
 ```
-Add the same env vars in Vercel → Settings → Environment Variables.
 
 ---
-## 7️⃣ Clean Project Structure (post‑cleanup)
+## 7. Project Structure
 ```
-/ (root)
-├─ .env
-├─ .gitignore
-├─ next.config.mjs
+portofolio-taufik/
+├─ .env                     # Local secrets (gitignored)
+├─ neon.ts                  # Neon config declaring private bucket `uploads`
+├─ next.config.ts           # Next.js config (React Compiler, security headers)
 ├─ tailwind.config.ts
 ├─ package.json
 ├─ prisma/
 │   ├─ schema.prisma
 │   └─ seed.ts
 ├─ public/
-│   ├─ images/      # project pictures
-│   └─ documents/   # CV PDFs
-├─ src/
-│   ├─ app/
-│   │   ├─ layout.tsx
-│   │   ├─ page.tsx          # Home (hero, about, projects)
-│   │   ├─ portal-thn/       # login page
-│   │   ├─ admin/            # dashboard & settings
-│   │   └─ api/              # auth, upload, CRUD (Prisma)
-│   ├─ components/          # UI components (Navbar, GalaxyWrapper, etc.)
-│   ├─ lib/                 # auth helper, Prisma client
-│   └─ proxy.ts              # Next.js 16 proxy protecting /admin/*
-└─ README.md
+│   ├─ images/              # Default profile image
+│   └─ documents/           # Default CV PDFs
+└─ src/
+    ├─ app/
+    │   ├─ icon.png         # App Router favicon
+    │   ├─ layout.tsx
+    │   ├─ page.tsx         # Home (hero, about, projects)
+    │   ├─ robots.ts
+    │   ├─ sitemap.ts
+    │   ├─ portal-thn/      # Admin login page
+    │   ├─ projects/[id]/   # Public project detail page
+    │   ├─ admin/           # Protected admin layout & dashboard
+    │   └─ api/             # auth, settings, upload, files/[...key], projects CRUD
+    ├─ components/          # UI components
+    ├─ lib/                 # auth, prisma, object-storage, validation helpers
+    ├─ types/               # Shared TypeScript interfaces
+    └─ proxy.ts             # Next.js 16 proxy protecting /admin/*
 ```
-All **unused files** have been removed; the remaining structure follows the Next.js 16 app‑router pattern.
-
----
-## 8️⃣ FAQ & Troubleshooting
-- **Login hangs** – verify `NEXTAUTH_SECRET` and DB connectivity. The client‑side timeout will now surface an error.
-- **Image upload fails** – the upload API expects `multipart/form-data`. The admin UI already uses `FormData`.
-- **Tailwind styles not applied** – after changing `tailwind.config.ts` restart `npm run dev`.
-- **Orphaned images** – deleting a project does not auto‑remove the image file; clean `public/images` manually if needed.
-
----
-## 9️⃣ Contributing
-The repo is MIT‑licensed. Fork, push changes, and open a PR. Run `npm run lint && npm run format` before submitting.
-
----
-*Enjoy showcasing your work!*

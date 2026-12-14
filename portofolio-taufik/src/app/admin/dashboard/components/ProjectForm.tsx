@@ -1,18 +1,7 @@
-import { useState, useEffect, ChangeEvent, FormEvent } from "react";
+import { useState, useEffect, useRef, ChangeEvent, FormEvent } from "react";
 import axios from "axios";
 import Image from "next/image";
-
-interface Project {
-  id: string;
-  title: string;
-  description: string;
-  liveDemoUrl: string | null;
-  githubUrl: string | null;
-  features: string[];
-  isTopProject: boolean;
-  techStack: string[];
-  images: string[];
-}
+import type { Project } from "@/types/project";
 
 interface ProjectFormProps {
   editingProject: Project | null;
@@ -20,8 +9,20 @@ interface ProjectFormProps {
   onCancel: () => void;
 }
 
-export default function ProjectForm({ editingProject, onSuccess, onCancel }: ProjectFormProps) {
-  const [form, setForm] = useState({
+function getInitialFormState(editingProject: Project | null) {
+  if (editingProject) {
+    return {
+      title: editingProject.title,
+      description: editingProject.description,
+      liveDemoUrl: editingProject.liveDemoUrl || "",
+      githubUrl: editingProject.githubUrl || "",
+      featuresString: editingProject.features ? editingProject.features.join("\n") : "",
+      isTopProject: editingProject.isTopProject || false,
+      techStackString: editingProject.techStack.join(", "),
+      existingImages: editingProject.images || [],
+    };
+  }
+  return {
     title: "",
     description: "",
     liveDemoUrl: "",
@@ -30,42 +31,35 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
     isTopProject: false,
     techStackString: "",
     existingImages: [] as string[],
-  });
+  };
+}
 
+export default function ProjectForm({
+  editingProject,
+  onSuccess,
+  onCancel,
+}: ProjectFormProps) {
+  const [form, setForm] = useState(() => getInitialFormState(editingProject));
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const createdUrlsRef = useRef<string[]>([]);
 
   useEffect(() => {
-    if (editingProject) {
-      setForm({
-        title: editingProject.title,
-        description: editingProject.description,
-        liveDemoUrl: editingProject.liveDemoUrl || "",
-        githubUrl: editingProject.githubUrl || "",
-        featuresString: editingProject.features ? editingProject.features.join("\n") : "",
-        isTopProject: editingProject.isTopProject || false,
-        techStackString: editingProject.techStack.join(", "),
-        existingImages: editingProject.images || [],
-      });
-      setNewFiles([]);
-      setPreviewUrls([]);
-    } else {
-      resetFormState();
-    }
-  }, [editingProject]);
+    const urls = createdUrlsRef.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
+  const revokeAllPreviewUrls = () => {
+    createdUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    createdUrlsRef.current = [];
+  };
 
   const resetFormState = () => {
-    setForm({
-      title: "",
-      description: "",
-      liveDemoUrl: "",
-      githubUrl: "",
-      featuresString: "",
-      isTopProject: false,
-      techStackString: "",
-      existingImages: [],
-    });
+    revokeAllPreviewUrls();
+    setForm(getInitialFormState(null));
     setNewFiles([]);
     setPreviewUrls([]);
   };
@@ -73,8 +67,9 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const filesArray = Array.from(e.target.files);
-      setNewFiles((prev) => [...prev, ...filesArray]);
       const newPreviews = filesArray.map((file) => URL.createObjectURL(file));
+      createdUrlsRef.current.push(...newPreviews);
+      setNewFiles((prev) => [...prev, ...filesArray]);
       setPreviewUrls((prev) => [...prev, ...newPreviews]);
     }
   };
@@ -87,6 +82,11 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
   };
 
   const removeNewFile = (index: number) => {
+    const targetUrl = previewUrls[index];
+    if (targetUrl) {
+      URL.revokeObjectURL(targetUrl);
+      createdUrlsRef.current = createdUrlsRef.current.filter((u) => u !== targetUrl);
+    }
     setNewFiles((prev) => prev.filter((_, i) => i !== index));
     setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
   };
@@ -101,7 +101,7 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
       if (newFiles.length > 0) {
         const formData = new FormData();
         newFiles.forEach((file) => formData.append("file", file));
-        const uploadRes = await axios.post("/api/upload", formData, {
+        const uploadRes = await axios.post<{ urls: string[] }>("/api/upload", formData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
         finalImageUrls = [...finalImageUrls, ...uploadRes.data.urls];
@@ -111,7 +111,7 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
         .split(",")
         .map((item) => item.trim())
         .filter((i) => i !== "");
-      
+
       const featuresArray = form.featuresString
         .split("\n")
         .map((item) => item.trim())
@@ -138,9 +138,12 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
 
       resetFormState();
       onSuccess();
-    } catch (error) {
+    } catch (error: unknown) {
       console.error(error);
-      alert("Gagal menyimpan data.");
+      const message = axios.isAxiosError(error)
+        ? error.response?.data?.error || error.message
+        : "Gagal menyimpan data.";
+      alert(`Gagal menyimpan data: ${message}`);
     } finally {
       setUploading(false);
     }
@@ -153,8 +156,11 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
       </h3>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
-          <label className="text-xs text-gray-400 block mb-1">Judul Proyek</label>
+          <label htmlFor="project-title" className="text-xs text-gray-400 block mb-1">
+            Judul Proyek
+          </label>
           <input
+            id="project-title"
             className="w-full p-2 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition"
             placeholder="Judul Proyek"
             value={form.title}
@@ -164,8 +170,11 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
         </div>
 
         <div>
-          <label className="text-xs text-gray-400 block mb-1">Deskripsi Singkat</label>
+          <label htmlFor="project-description" className="text-xs text-gray-400 block mb-1">
+            Deskripsi Singkat
+          </label>
           <textarea
+            id="project-description"
             className="w-full p-2 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition h-24"
             placeholder="Deskripsi Singkat"
             value={form.description}
@@ -175,8 +184,11 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-gray-400">Fitur Utama (Satu per baris)</label>
+          <label htmlFor="project-features" className="text-xs text-gray-400">
+            Fitur Utama (Satu per baris)
+          </label>
           <textarea
+            id="project-features"
             className="w-full p-2 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition h-32"
             placeholder="Login System&#10;Dark Mode&#10;Payment Gateway"
             value={form.featuresString}
@@ -185,8 +197,11 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
         </div>
 
         <div>
-          <label className="text-xs text-gray-400 block mb-1">Tech Stack (Pisahkan dengan koma)</label>
+          <label htmlFor="project-tech-stack" className="text-xs text-gray-400 block mb-1">
+            Tech Stack (Pisahkan dengan koma)
+          </label>
           <input
+            id="project-tech-stack"
             className="w-full p-2 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition"
             placeholder="Next.js, Tailwind, Prisma"
             value={form.techStackString}
@@ -196,8 +211,12 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
 
         <div className="flex gap-2">
           <div className="flex-1">
-            <label className="text-xs text-gray-400 block mb-1">Live Demo URL</label>
+            <label htmlFor="project-live-demo" className="text-xs text-gray-400 block mb-1">
+              Live Demo URL
+            </label>
             <input
+              id="project-live-demo"
+              type="url"
               className="w-full p-2 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition"
               placeholder="https://example.com"
               value={form.liveDemoUrl}
@@ -205,8 +224,12 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
             />
           </div>
           <div className="flex-1">
-            <label className="text-xs text-gray-400 block mb-1">GitHub URL</label>
+            <label htmlFor="project-github" className="text-xs text-gray-400 block mb-1">
+              GitHub URL
+            </label>
             <input
+              id="project-github"
+              type="url"
               className="w-full p-2 bg-black/40 border border-gray-700 rounded text-sm text-white focus:border-[#FFF44F] focus:outline-none transition"
               placeholder="https://github.com/user/repo"
               value={form.githubUrl}
@@ -223,18 +246,24 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
             onChange={(e) => setForm({ ...form, isTopProject: e.target.checked })}
             className="w-4 h-4 text-[#FFF44F] bg-gray-800 border-gray-600 rounded focus:ring-[#FFF44F] focus:ring-2 cursor-pointer"
           />
-          <label htmlFor="isTopProject" className="text-sm font-medium text-gray-300 cursor-pointer select-none">
+          <label
+            htmlFor="isTopProject"
+            className="text-sm font-medium text-gray-300 cursor-pointer select-none"
+          >
             Jadikan sebagai Top Project (Halaman utama)
           </label>
         </div>
 
         <div>
-          <label className="text-xs text-gray-400 block mb-1">Gambar Proyek</label>
+          <label htmlFor="project-images" className="text-xs text-gray-400 block mb-1">
+            Gambar Proyek
+          </label>
           <div className="border border-dashed border-gray-600 p-4 rounded text-center cursor-pointer hover:border-[#FFF44F] transition relative">
             <input
+              id="project-images"
               type="file"
               multiple
-              accept="image/*"
+              accept="image/jpeg,image/png,image/gif,image/webp"
               onChange={handleFileChange}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
@@ -244,24 +273,39 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
 
         <div className="flex flex-wrap gap-2 mt-2">
           {form.existingImages.map((src, i) => (
-            <div key={`old-${i}`} className="relative w-16 h-16 border border-blue-500 rounded overflow-hidden group">
-              <Image src={src} alt="old" fill className="object-cover" />
+            <div
+              key={`old-${i}`}
+              className="relative w-16 h-16 border border-blue-500 rounded overflow-hidden group"
+            >
+              <Image src={src} alt="old" fill sizes="64px" className="object-cover" />
               <button
                 type="button"
+                aria-label={`Hapus gambar lama ${i + 1}`}
                 onClick={() => removeExistingImage(i)}
-                className="absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 flex items-center justify-center font-bold"
+                className="absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 flex items-center justify-center font-bold cursor-pointer"
               >
                 x
               </button>
             </div>
           ))}
           {previewUrls.map((src, i) => (
-            <div key={`new-${i}`} className="relative w-16 h-16 border border-green-500 rounded overflow-hidden group">
-              <Image src={src} alt="new" fill className="object-cover" />
+            <div
+              key={`new-${i}`}
+              className="relative w-16 h-16 border border-green-500 rounded overflow-hidden group"
+            >
+              <Image
+                src={src}
+                alt="new"
+                fill
+                unoptimized
+                sizes="64px"
+                className="object-cover"
+              />
               <button
                 type="button"
+                aria-label={`Hapus gambar baru ${i + 1}`}
                 onClick={() => removeNewFile(i)}
-                className="absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 flex items-center justify-center font-bold"
+                className="absolute top-0 right-0 bg-red-600 text-white text-[10px] w-4 h-4 flex items-center justify-center font-bold cursor-pointer"
               >
                 x
               </button>
@@ -273,7 +317,7 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
           <button
             type="submit"
             disabled={uploading}
-            className="flex-1 bg-[#FFF44F] hover:bg-[#CFB53B] text-black font-bold py-2 rounded transition disabled:opacity-50"
+            className="flex-1 bg-[#FFF44F] hover:bg-[#CFB53B] text-black font-bold py-2 rounded transition disabled:opacity-50 cursor-pointer"
           >
             {uploading ? "Mengupload..." : editingProject ? "Update" : "Simpan"}
           </button>
@@ -284,7 +328,7 @@ export default function ProjectForm({ editingProject, onSuccess, onCancel }: Pro
                 resetFormState();
                 onCancel();
               }}
-              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded text-gray-300 transition"
+              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded text-gray-300 transition cursor-pointer"
             >
               Batal
             </button>

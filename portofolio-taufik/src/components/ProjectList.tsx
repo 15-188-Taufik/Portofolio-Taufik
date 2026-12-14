@@ -3,16 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-
-type Project = {
-  id: string;
-  title: string;
-  description: string;
-  techStack: string[];
-  images: string[];
-  createdAt: Date;
-  isTopProject: boolean;
-};
+import type { Project } from "@/types/project";
 
 export default function ProjectList({
   projects,
@@ -23,20 +14,20 @@ export default function ProjectList({
 }) {
   const [showAll, setShowAll] = useState(false);
 
-  // Top projects
   const topProjects = projects.filter((p) => p.isTopProject);
+  const defaultProjects =
+    topProjects.length > 0 ? topProjects.slice(0, 3) : projects.slice(0, 3);
 
-  // Default (max 3) projects
-  const defaultProjects = topProjects.length > 0 ? topProjects.slice(0, 3) : projects.slice(0, 3);
-
-  // All projects sorted with top first
   const sortedAllProjects = [
     ...topProjects,
     ...projects.filter((p) => !p.isTopProject),
   ];
 
-  const displayedProjects = filterSkill
-    ? projects.filter((p) => p.techStack.includes(filterSkill))
+  const normalizedFilter = filterSkill?.trim().toLowerCase();
+  const displayedProjects = normalizedFilter
+    ? projects.filter((p) =>
+        p.techStack.some((t) => t.toLowerCase() === normalizedFilter)
+      )
     : showAll
       ? sortedAllProjects
       : defaultProjects;
@@ -45,7 +36,11 @@ export default function ProjectList({
     <div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {displayedProjects.length === 0 && (
-          <p className="text-center col-span-full text-gray-500">Belum ada proyek.</p>
+          <p className="text-center col-span-full text-gray-500">
+            {filterSkill
+              ? `Belum ada proyek dengan teknologi "${filterSkill}".`
+              : "Belum ada proyek."}
+          </p>
         )}
 
         {displayedProjects.map((project) => (
@@ -58,12 +53,19 @@ export default function ProjectList({
               href={`/projects/${project.id}`}
               className="relative w-full aspect-video overflow-hidden bg-gray-900 block cursor-pointer"
             >
-              <Image
-                src={project.images[0] || "/images/placeholder.jpg"}
-                alt={project.title}
-                fill
-                className="object-cover group-hover:scale-110 transition duration-700"
-              />
+              {project.images?.[0] ? (
+                <Image
+                  src={project.images[0]}
+                  alt={project.title}
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  className="object-cover group-hover:scale-110 transition duration-700"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-gray-900 to-black text-gray-500 text-xs uppercase tracking-widest">
+                  No Preview
+                </div>
+              )}
               <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition duration-500" />
             </Link>
 
@@ -92,7 +94,7 @@ export default function ProjectList({
 
               <div className="mt-auto pt-5 border-t border-white/5 flex justify-between items-center">
                 <span className="text-[10px] font-mono text-gray-600">
-                  {new Date(project.createdAt).getFullYear()}
+                  {project.createdAt ? new Date(project.createdAt).getFullYear() : ""}
                 </span>
                 <Link
                   href={`/projects/${project.id}`}
@@ -123,12 +125,13 @@ export default function ProjectList({
         ))}
       </div>
 
-      {/* Show More / Show Less */}
-      {projects.length > defaultProjects.length && (
+      {/* Show More / Show Less (only shown when not filtering by skill) */}
+      {!filterSkill && projects.length > defaultProjects.length && (
         <div className="mt-16 flex justify-center">
           <button
+            type="button"
             onClick={() => setShowAll(!showAll)}
-            className="group relative inline-flex items-center justify-center px-8 py-3 text-sm font-bold text-white transition-all duration-200 bg-transparent border border-white/20 rounded-full hover:bg-white/5 hover:border-[#CFB53B] overflow-hidden"
+            className="group relative inline-flex items-center justify-center px-8 py-3 text-sm font-bold text-white transition-all duration-200 bg-transparent border border-white/20 rounded-full hover:bg-white/5 hover:border-[#CFB53B] overflow-hidden cursor-pointer"
           >
             <span className="relative z-10 flex items-center gap-2">
               {showAll ? "Show Less Projects" : "Show More Projects"}
@@ -138,7 +141,12 @@ export default function ProjectList({
                 viewBox="0 0 24 24"
                 stroke="currentColor"
               >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 9l-7 7-7-7"
+                />
               </svg>
             </span>
           </button>

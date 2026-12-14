@@ -1,16 +1,5 @@
 import ProjectCardAdmin from "./ProjectCardAdmin";
-
-interface Project {
-  id: string;
-  title: string;
-  description: string;
-  liveDemoUrl: string | null;
-  githubUrl: string | null;
-  features: string[];
-  isTopProject: boolean;
-  techStack: string[];
-  images: string[];
-}
+import type { Project } from "@/types/project";
 
 interface ProjectListAdminProps {
   projects: Project[];
@@ -19,7 +8,12 @@ interface ProjectListAdminProps {
   onDelete: (id: string) => void;
 }
 
-export default function ProjectListAdmin({ projects, loading, onEdit, onDelete }: ProjectListAdminProps) {
+export default function ProjectListAdmin({
+  projects,
+  loading,
+  onEdit,
+  onDelete,
+}: ProjectListAdminProps) {
   return (
     <div className="w-full">
       <h3 className="text-xl font-bold text-white mb-4">Daftar Proyek ({projects.length})</h3>

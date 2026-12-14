@@ -1,42 +1,55 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import ProjectListAdmin from "./components/ProjectListAdmin";
 import SettingsManager from "./components/SettingsManager";
-
-interface Project {
-  id: string;
-  title: string;
-  description: string;
-  liveDemoUrl: string | null;
-  githubUrl: string | null;
-  features: string[];
-  isTopProject: boolean;
-  techStack: string[];
-  images: string[];
-}
+import type { Project } from "@/types/project";
 
 export default function AdminDashboard() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const router = useRouter();
 
-  useEffect(() => {
-    fetchProjects();
-  }, []);
-
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     try {
-      const res = await axios.get("/api/taiking/projects");
+      const res = await axios.get<Project[]>("/api/taiking/projects");
+      setFetchError(null);
       setProjects(res.data);
-      setLoading(false);
     } catch (error) {
       console.error("Gagal load data", error);
+      setFetchError("Gagal memuat daftar proyek.");
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadInitialProjects = async () => {
+      try {
+        const res = await axios.get<Project[]>("/api/taiking/projects");
+        if (!active) return;
+        setFetchError(null);
+        setProjects(res.data);
+      } catch (error) {
+        console.error("Gagal load data", error);
+        if (active) setFetchError("Gagal memuat daftar proyek.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadInitialProjects();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleEdit = (project: Project) => {
     router.push(`/admin/dashboard/edit/${project.id}`);
@@ -46,7 +59,7 @@ export default function AdminDashboard() {
     if (confirm("Yakin hapus proyek ini?")) {
       try {
         await axios.delete(`/api/taiking/projects/${id}`);
-        fetchProjects();
+        void fetchProjects();
       } catch (error) {
         console.error("Gagal menghapus proyek", error);
         alert("Gagal menghapus proyek.");
@@ -62,19 +75,27 @@ export default function AdminDashboard() {
           <h1 className="text-3xl font-bold text-[#CFB53B] font-heading">Dashboard Admin</h1>
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => router.push("/admin/dashboard/create")}
-              className="bg-[#FFF44F] hover:bg-[#CFB53B] text-black px-4 py-2 rounded text-sm font-bold transition transform hover:scale-105"
+              className="bg-[#FFF44F] hover:bg-[#CFB53B] text-black px-4 py-2 rounded text-sm font-bold transition transform hover:scale-105 cursor-pointer"
             >
               + Tambah Proyek Baru
             </button>
             <button
+              type="button"
               onClick={() => signOut({ callbackUrl: "/" })}
-              className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded text-sm font-bold transition"
+              className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded text-sm font-bold transition cursor-pointer"
             >
               Logout
             </button>
           </div>
         </div>
+
+        {fetchError && (
+          <div className="bg-red-500/20 border border-red-500 text-red-200 p-3 rounded mb-6 text-sm">
+            {fetchError}
+          </div>
+        )}
 
         {/* List Proyek Terstruktur Full Width */}
         <ProjectListAdmin

@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import ReCAPTCHA from "react-google-recaptcha";
+
+const recaptchaSiteKey =
+  process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ||
+  "6Ld1BzwsAAAAAFl1KxD9dUUtzRznQeuK6Jph7fel";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -11,75 +15,69 @@ export default function LoginPage() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const recaptchaRef = useRef<ReCAPTCHA>(null);
   const router = useRouter();
+
+  const resetCaptcha = () => {
+    recaptchaRef.current?.reset();
+    setCaptchaToken(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
-    console.log("[Login-Form] Menyerahkan form...");
-
     if (!captchaToken) {
-      console.warn("[Login-Form] reCAPTCHA belum diselesaikan.");
       setError("Mohon centang 'I'm not a robot' terlebih dahulu.");
       setLoading(false);
       return;
     }
 
-    console.log("[Login-Form] Mencoba masuk dengan username:", username);
-
-    // Timeout fallback 10 detik – cancellable timeout
     let isTimedOut = false;
-    let timeoutHandle: NodeJS.Timeout | null = null;
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
     const timeoutPromise = new Promise<null>((_, reject) => {
       timeoutHandle = setTimeout(() => {
         isTimedOut = true;
-        console.error("[Login-Form] Login Timeout! Server / Database tidak merespon dalam 10 detik.");
         reject(new Error("TIMEOUT"));
       }, 10000);
     });
 
     try {
-      // Race between signIn and timeout
       const res = await Promise.race([
         signIn("credentials", {
           username,
           password,
+          captchaToken,
           redirect: false,
         }),
         timeoutPromise,
       ]);
 
-      // If signIn resolved first, cancel the timeout to avoid stray error log
       if (!isTimedOut && timeoutHandle) clearTimeout(timeoutHandle);
-      if (isTimedOut) return; // Prevent further processing if timeout already fired
-
-      console.log("[Login-Form] Hasil respon dari NextAuth:", res);
+      if (isTimedOut) return;
 
       if (res?.error) {
-        console.warn("[Login-Form] Login gagal:", res.error);
-        setError("Login Gagal! Username atau Password salah.");
+        setError("Login Gagal! Username, Password, atau verifikasi reCAPTCHA tidak valid.");
+        resetCaptcha();
         setLoading(false);
       } else {
-        console.log("[Login-Form] Login sukses! Mengalihkan ke dashboard...");
         router.push("/admin/dashboard");
       }
-    } catch (err: any) {
-      console.error("[Login-Form] Terjadi kesalahan saat sign-in:", err);
-      
-      if (err?.message === "TIMEOUT") {
+    } catch (err: unknown) {
+      if (err instanceof Error && err.message === "TIMEOUT") {
         setError("Waktu masuk habis (Timeout). Database NeonDB / Server lambat merespon. Silakan coba lagi.");
       } else {
         setError("Terjadi kesalahan sistem saat mencoba masuk. Silakan periksa koneksi internet Anda.");
       }
+      resetCaptcha();
       setLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#121212] relative overflow-hidden">
-      {/* Background Blobs (Hiasan) */}
+      {/* Background Blobs */}
       <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-purple-600/30 rounded-full blur-[100px]"></div>
       <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-yellow-500/20 rounded-full blur-[100px]"></div>
 
@@ -95,50 +93,63 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
-            <label className="text-sm text-gray-400 mb-1 block">Username</label>
+            <label htmlFor="username" className="text-sm text-gray-400 mb-1 block">
+              Username
+            </label>
             <input
+              id="username"
               type="text"
+              autoComplete="username"
               className="w-full p-3 bg-black/50 border border-gray-700 rounded text-white focus:border-[#FFF44F] focus:outline-none transition"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
             />
           </div>
-          
+
           <div>
-            <label className="text-sm text-gray-400 mb-1 block">Password</label>
+            <label htmlFor="password" className="text-sm text-gray-400 mb-1 block">
+              Password
+            </label>
             <input
+              id="password"
               type="password"
+              autoComplete="current-password"
               className="w-full p-3 bg-black/50 border border-gray-700 rounded text-white focus:border-[#FFF44F] focus:outline-none transition"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>
-          
+
           <div className="flex justify-center my-2 transform scale-90 origin-center">
-             {/* Site Key Kamu */}
-             <ReCAPTCHA
-                sitekey="6Ld1BzwsAAAAAFl1KxD9dUUtzRznQeuK6Jph7fel" 
-                onChange={setCaptchaToken}
-                theme="dark"
-              />
+            <ReCAPTCHA
+              ref={recaptchaRef}
+              sitekey={recaptchaSiteKey}
+              onChange={setCaptchaToken}
+              theme="dark"
+            />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            // BAGIAN INI TADI TERPOTONG, SEKARANG SUDAH DIPERBAIKI:
-            className={`w-full bg-[#FFF44F] text-black font-bold py-3 rounded transition transform hover:-translate-y-1 ${loading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#CFB53B]'}`}
+            className={`w-full bg-[#FFF44F] text-black font-bold py-3 rounded transition transform hover:-translate-y-1 ${
+              loading ? "opacity-50 cursor-not-allowed" : "hover:bg-[#CFB53B]"
+            }`}
           >
             {loading ? "Memproses..." : "Masuk Dashboard"}
           </button>
         </form>
 
         <div className="mt-6 text-center">
-            <button onClick={() => router.push('/')} className="text-gray-500 text-sm hover:text-white">
-                &larr; Kembali ke Home
-            </button>
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="text-gray-500 text-sm hover:text-white"
+          >
+            &larr; Kembali ke Home
+          </button>
         </div>
       </div>
     </div>

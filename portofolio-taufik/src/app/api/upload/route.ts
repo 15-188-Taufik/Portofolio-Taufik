@@ -1,48 +1,74 @@
-import { NextResponse } from 'next/server';
-import { v2 as cloudinary } from 'cloudinary';
+import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { FILE_URL_PREFIX, uploadsBucket } from "@/lib/object-storage";
+import { detectAllowedUploadType, type DetectedUploadType } from "@/lib/validation";
 
-// Konfigurasi Cloudinary
-cloudinary.config({
-  cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-});
+const MAX_FILES = 10;
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export async function POST(req: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const formData = await req.formData();
-    const files = formData.getAll('file') as File[];
+    const rawEntries = formData.getAll("file");
+    const files = rawEntries.filter((entry): entry is File => entry instanceof File);
 
-    if (!files || files.length === 0) {
-      return NextResponse.json({ error: 'Tidak ada file yang diupload' }, { status: 400 });
+    if (files.length === 0) {
+      return NextResponse.json({ error: "Tidak ada file yang diupload" }, { status: 400 });
     }
 
-    const uploadPromises = files.map(async (file) => {
-      // Ubah file menjadi Buffer
+    if (files.length > MAX_FILES) {
+      return NextResponse.json(
+        { error: `Maksimal ${MAX_FILES} file dalam satu unggahan.` },
+        { status: 400 }
+      );
+    }
+
+    const validatedFiles: { buffer: Buffer; detected: DetectedUploadType }[] = [];
+
+    for (const file of files) {
+      if (file.size === 0 || file.size > MAX_FILE_SIZE_BYTES) {
+        return NextResponse.json(
+          { error: `Ukuran file ${file.name} harus antara 1 byte dan 10 MB.` },
+          { status: 400 }
+        );
+      }
+
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
+      const detected = detectAllowedUploadType(buffer, file.type);
 
-      // Upload ke Cloudinary menggunakan Stream
-      return new Promise<string>((resolve, reject) => {
-        cloudinary.uploader.upload_stream(
-          { 
-            folder: 'portfolio-taufik',
-            resource_type: 'auto'
+      if (!detected) {
+        return NextResponse.json(
+          {
+            error: `Tipe file ${file.name} tidak didukung. Hanya JPEG, PNG, GIF, WEBP, dan PDF yang diizinkan.`,
           },
-          (error, result) => {
-            if (error) reject(error);
-            else resolve(result?.secure_url || '');
-          }
-        ).end(buffer);
-      });
-    });
+          { status: 400 }
+        );
+      }
 
-    // Tunggu semua file selesai diupload
-    const uploadedUrls = await Promise.all(uploadPromises);
+      validatedFiles.push({ buffer, detected });
+    }
+
+    const uploadedUrls = await Promise.all(
+      validatedFiles.map(async ({ buffer, detected }) => {
+        const key = `media/${crypto.randomUUID()}.${detected.ext}`;
+        await uploadsBucket.upload(key, buffer, {
+          contentType: detected.contentType,
+        });
+        return `${FILE_URL_PREFIX}${key}`;
+      })
+    );
 
     return NextResponse.json({ urls: uploadedUrls });
   } catch (error) {
     console.error("Upload Error:", error);
-    return NextResponse.json({ error: 'Gagal upload gambar' }, { status: 500 });
+    return NextResponse.json({ error: "Gagal upload file" }, { status: 500 });
   }
 }

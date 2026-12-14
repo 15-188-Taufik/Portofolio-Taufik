@@ -1,34 +1,38 @@
-import { PrismaClient } from '@prisma/client'
-import * as bcrypt from 'bcryptjs'
+import { PrismaClient } from "@prisma/client";
+import * as bcrypt from "bcryptjs";
 
-const prisma = new PrismaClient()
+const prisma = new PrismaClient();
 
 async function main() {
-  // 1. Hash password 'admin123'
-  // Angka 10 adalah salt rounds
-  const hashedPassword = await bcrypt.hash('admin123', 10)
+  const username = process.env.ADMIN_USERNAME || "admin";
+  const password = process.env.ADMIN_PASSWORD;
 
-  // 2. Buat user admin
-  const user = await prisma.user.upsert({
-    where: { username: 'admin' },
-    update: {}, // Jika sudah ada, jangan ubah apa-apa
+  if (!password) {
+    throw new Error(
+      "ADMIN_PASSWORD environment variable is required to seed the admin account."
+    );
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  await prisma.user.upsert({
+    where: { username },
+    update: {},
     create: {
-      username: 'admin',
+      username,
       password: hashedPassword,
     },
-  })
+  });
 
-  console.log('✅ Akun Admin berhasil dibuat!')
-  console.log('👤 Username: admin')
-  console.log('🔑 Password: admin123')
+  console.log(`Admin account "${username}" ensured.`);
 }
 
 main()
   .then(async () => {
-    await prisma.$disconnect()
+    await prisma.$disconnect();
   })
   .catch(async (e) => {
-    console.error(e)
-    await prisma.$disconnect()
-    process.exit(1)
-  })
+    console.error(e);
+    await prisma.$disconnect();
+    process.exit(1);
+  });
